@@ -1,6 +1,5 @@
 package com.wind.security.jwt;
 
-import com.alibaba.fastjson2.JSON;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.jwk.RSAKey;
@@ -9,6 +8,7 @@ import com.nimbusds.jose.proc.JWSVerificationKeySelector;
 import com.nimbusds.jose.proc.SecurityContext;
 import com.nimbusds.jwt.proc.DefaultJWTProcessor;
 import com.wind.common.exception.AssertUtils;
+import com.wind.jackson.WindJson;
 import com.wind.security.authentication.WindAuthenticationToken;
 import com.wind.security.authentication.WindAuthenticationUser;
 import com.wind.sequence.SequenceGenerator;
@@ -103,7 +103,7 @@ public final class JwtTokenCodec {
         AssertUtils.hasText(jwtToken, "argument token must not null");
         Jwt jwt = jwtDecoder.decode(jwtToken);
         Map<String, Object> claims = jwt.getClaims();
-        WindAuthenticationUser user = JSON.to(WindAuthenticationUser.class, claims.get(AUTHENTICATION_VARIABLE_NAME));
+        WindAuthenticationUser user = WindJson.convertValue(claims.get(AUTHENTICATION_VARIABLE_NAME), WindAuthenticationUser.class);
         Instant expiresAt = Objects.requireNonNull(jwt.getExpiresAt(), "token expire must not null");
         AssertUtils.state(expiresAt.isAfter(Instant.now()), () -> new JwtExpiredException("token is expired"));
         return new WindAuthenticationToken(jwt.getId(), jwtToken, jwt.getSubject(), user, expiresAt.toEpochMilli());
