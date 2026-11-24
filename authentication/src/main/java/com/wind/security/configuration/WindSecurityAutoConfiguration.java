@@ -3,8 +3,10 @@ package com.wind.security.configuration;
 import com.wind.common.locks.JdkLockFactory;
 import com.wind.common.locks.LockFactory;
 import com.wind.security.authentication.AuthenticationTokenCodecService;
+import com.wind.security.authentication.AuthenticationTokenKeyGenerator;
 import com.wind.security.authentication.AuthenticationTokenUserMapFactory;
 import com.wind.security.authentication.WindAuthenticationProperties;
+import com.wind.security.authentication.WindAuthenticationToken;
 import com.wind.security.authentication.jwt.DefaultJwtAuthenticationTokenCodecService;
 import com.wind.security.authentication.jwt.JwtProperties;
 import com.wind.security.authority.SimpleWindSecurityAccessOperations;
@@ -90,9 +92,16 @@ public class WindSecurityAutoConfiguration {
     }
 
     @Bean
+    @ConditionalOnMissingBean(AuthenticationTokenKeyGenerator.class)
+    public AuthenticationTokenKeyGenerator authenticationTokenKeyGenerator(){
+        return WindAuthenticationToken::subject;
+    }
+
+    @Bean
     @ConditionalOnBean({JwtTokenCodec.class, AuthenticationTokenUserMapFactory.class})
-    public AuthenticationTokenCodecService defaultAuthenticationTokenCodecService(JwtTokenCodec codec, AuthenticationTokenUserMapFactory factory) {
-        return new DefaultJwtAuthenticationTokenCodecService(codec, factory);
+    public AuthenticationTokenCodecService defaultAuthenticationTokenCodecService(JwtTokenCodec codec, AuthenticationTokenUserMapFactory factory,
+                                                                                  AuthenticationTokenKeyGenerator generator) {
+        return new DefaultJwtAuthenticationTokenCodecService(codec, factory,generator);
     }
 
     @Bean
