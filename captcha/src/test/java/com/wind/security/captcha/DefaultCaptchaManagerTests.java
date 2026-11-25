@@ -114,7 +114,7 @@ class DefaultCaptchaManagerTests {
         Assertions.assertEquals(captcha1.value(), captcha2.value());
         Assertions.assertEquals(captcha1.value(), captcha3.value());
         captchaManager.verify(captcha3.value(), SimpleCaptchaType.MOBILE_PHONE, SimpleUseScene.LOGIN, owner);
-        Assertions.assertNull(captchaManager.captchaStorage().get(captcha1.type(), SimpleUseScene.LOGIN, owner));
+        Assertions.assertNull(captchaManager.captchaStorage().get(captcha1.type(), SimpleUseScene.LOGIN, captcha1.owner()));
         Captcha captcha4 = captchaManager.generate(SimpleCaptchaType.MOBILE_PHONE, SimpleUseScene.LOGIN, owner);
         Assertions.assertNotEquals(captcha1.value(), captcha4.value());
     }
@@ -127,7 +127,7 @@ class DefaultCaptchaManagerTests {
             String expected = RandomStringUtils.secure().nextAlphanumeric(4);
             BaseException exception = Assertions.assertThrows(BaseException.class, () -> captchaManager.verify(expected, type, scene, owner));
             Assertions.assertEquals(CaptchaI18nMessageKeys.getCaptchaVerityFailure(type), exception.getMessage());
-            Captcha result = captchaManager.captchaStorage().get(captcha.type(), captcha.useScene(), owner);
+            Captcha result = captchaManager.captchaStorage().get(captcha.type(), captcha.useScene(), captcha.owner());
             if (maxAllowVerificationTimes <= 1) {
                 Assertions.assertNull(result);
             } else {

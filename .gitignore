@@ -18,6 +18,7 @@ target/
 .settings
 .springBeans
 .sts4-cache
+/.serena/
 
 ### NetBeans ###
 /nbproject/private/
