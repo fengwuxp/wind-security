@@ -14,9 +14,11 @@ import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.aopalliance.intercept.MethodInterceptor;
 import org.aopalliance.intercept.MethodInvocation;
+import org.springframework.aop.support.AopUtils;
 import org.springframework.core.annotation.AnnotatedElementUtils;
 
 import java.io.Serializable;
+import java.lang.reflect.Method;
 import java.util.function.Supplier;
 
 import static com.wind.security.mfa.MfaConstants.MFA_CODE_HEADER_NAME;
@@ -41,7 +43,9 @@ public class MultiFactorAuthenticationMethodInterceptor implements MethodInterce
 
     @Override
     public Object invoke(MethodInvocation invocation) throws Throwable {
-        MultiFactorAuthentication authentication = AnnotatedElementUtils.getMergedAnnotation(invocation.getMethod(), MultiFactorAuthentication.class);
+        Object target = invocation.getThis();
+        Method targetMethod = AopUtils.getMostSpecificMethod(invocation.getMethod(), target == null ? null : target.getClass());
+        MultiFactorAuthentication authentication = AnnotatedElementUtils.findMergedAnnotation(targetMethod, MultiFactorAuthentication.class);
         if (authentication != null) {
             handleFasAuthentication(authentication);
         }

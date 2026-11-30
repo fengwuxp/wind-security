@@ -74,7 +74,7 @@ TOTP 可以用 `new Totp2FasAuthenticator(scene -> totpAuthenticator)` 接入。
 
 `generateBindingQrCode` 每次都会创建新凭据并立即调用仓储的 `saveUserCredentials`，然后返回 PNG 的 Base64 内容。应用应将新凭据保存为待确认状态，首次验证通过后再启用；已有绑定需要先核验重绑资格，不能在重新显示二维码时直接覆盖有效密钥。待确认凭据的校验、启用和取消由宿主仓储及绑定流程安排，取消时保留原有效因子。
 
-在具有 Spring AOP 自动代理的 Servlet 应用中注册以下 Advisor。示例 `CurrentUser.id()` 应读取服务端已经认证的主体。被保护的业务方法标记 `@MultiFactorAuthentication("CHANGE_EMAIL")`，从 Spring 代理入口调用。
+在具有 Spring AOP 自动代理的 Servlet 应用中注册以下 Advisor。示例 `CurrentUser.id()` 应读取服务端已经认证的主体。被保护的业务方法标记 `@MultiFactorAuthentication("CHANGE_EMAIL")`，从 Spring 代理入口调用。注解可放在接口方法或实现方法上；下例切点启用接口和父方法查找，使 JDK 接口代理与类代理都能匹配。拦截器解析实际目标方法及泛型桥接方法，优先采用实现方法的注解；同类内部直接调用不会经过该代理。
 
 ```java
 import com.wind.security.mfa.MultiFactorAuthenticationStateManager;
@@ -98,7 +98,7 @@ class MfaMethodConfiguration {
     Advisor mfaAdvisor(MultiFactorAuthenticator verifier,
                        MultiFactorAuthenticationStateManager states,
                        CurrentUser currentUser) {
-        var pointcut = AnnotationMatchingPointcut.forMethodAnnotation(MultiFactorAuthentication.class);
+        var pointcut = new AnnotationMatchingPointcut(null, MultiFactorAuthentication.class, true);
         var advice = new MultiFactorAuthenticationMethodInterceptor(verifier, states, currentUser::id);
         return new DefaultPointcutAdvisor(pointcut, advice);
     }
@@ -152,4 +152,4 @@ Mfa-Code: 123456
 ## 核验接线
 
 - 验证码先走两次请求。在同一个类型、场景和接收方下校验真实发送的值，第一次成功后再次提交应失败。应用跨实例时让第二次请求落到另一实例，检查缓存分组和存储是否共享。
-- 对带 MFA 注解的方法使用已登录用户从 HTTP 入口发起请求。状态为空时检查缺少或错误凭证会阻止业务动作。有效凭证应调用一次业务方法，并在指定的状态有效期内按同一身份、设备与场景复用。撤销状态后重新触发验证。
+- 对带 MFA 注解的方法使用已登录用户从 HTTP 入口发起请求。按应用实际采用的接口代理或类代理、接口或实现方法上的注解位置验证；泛型服务还需覆盖桥接方法。状态为空时检查缺少或错误凭证会阻止业务动作。有效凭证应调用一次业务方法，并在指定的状态有效期内按同一身份、设备与场景复用。撤销状态后重新触发验证。

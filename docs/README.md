@@ -19,4 +19,4 @@
 - 将当前用户已有的功能权限和具体业务对象的读写授权用于命令、查询及批量操作。[功能权限与对象访问](guides/authorization.md)
 - 查 Maven 坐标、自动配置的前置 Bean、属性名和默认值。[模块参考](reference/modules.md)
 
-语雀的框架介绍说明三个项目的起点。Quick Start 的 Spring Security 小节列出了认证模块与 Spring Boot Starter 的依赖组合；本指南补充当前分支对应的密钥、状态存储和宿主过滤链接线。[框架介绍](https://www.yuque.com/suiyuerufeng-akjad/wind/uo9kf5s1277vi3cg) · [功能索引](https://www.yuque.com/suiyuerufeng-akjad/wind/frg18n25vz07swqu) · [Quick Start](https://www.yuque.com/suiyuerufeng-akjad/wind/wua5a6g571qpmk9m)
+创建新服务与组合 Wind 项目见 Middleware 的[快速开始](https://github.com/fengwuxp/wind-middleware/blob/main/docs/getting-started/quickstart.md)和[项目分工](https://github.com/fengwuxp/wind-middleware/blob/main/docs/reference/wind-projects.md)。认证模块与 Spring Boot Starter 的依赖组合、密钥、状态存储和宿主过滤链接线，统一从本 Wiki 的[接入已有服务](getting-started/existing-service.md)开始。
