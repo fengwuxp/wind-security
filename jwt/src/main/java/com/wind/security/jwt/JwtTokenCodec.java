@@ -8,10 +8,12 @@ import com.nimbusds.jose.proc.JWSVerificationKeySelector;
 import com.nimbusds.jose.proc.SecurityContext;
 import com.nimbusds.jwt.proc.DefaultJWTProcessor;
 import com.wind.common.exception.AssertUtils;
+import com.wind.common.exception.BaseException;
 import com.wind.jackson.WindJson;
 import com.wind.security.authentication.WindAuthenticationToken;
 import com.wind.security.authentication.WindAuthenticationUser;
 import com.wind.sequence.SequenceGenerator;
+import com.wind.trace.WindTracer;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import org.apache.commons.codec.digest.DigestUtils;
@@ -33,6 +35,9 @@ import java.time.Instant;
 import java.util.Collections;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
+
+import static com.wind.common.WindHttpConstants.HTTP_REQUEST_CLIENT_ID_HEADER_NAME;
 
 /**
  * jwt token 编码解码
@@ -43,6 +48,8 @@ import java.util.Objects;
 public final class JwtTokenCodec {
 
     private static final String AUTHENTICATION_VARIABLE_NAME = "authentication";
+
+    private static final String DEVICE_FINGERPRINT_CLAIM = "device_fp";
 
     /**
      * jwt 密钥 id
@@ -101,7 +108,7 @@ public final class JwtTokenCodec {
     @NotNull
     public WindAuthenticationToken parse(@NotBlank String jwtToken) {
         AssertUtils.hasText(jwtToken, "argument token must not null");
-        Jwt jwt = jwtDecoder.decode(jwtToken);
+        Jwt jwt = decodeAndCheckDevice(jwtToken);
         Map<String, Object> claims = jwt.getClaims();
         WindAuthenticationUser user = WindJson.convertValue(claims.get(AUTHENTICATION_VARIABLE_NAME), WindAuthenticationUser.class);
         Instant expiresAt = Objects.requireNonNull(jwt.getExpiresAt(), "token expire must not null");
@@ -177,7 +184,7 @@ public final class JwtTokenCodec {
     @NotNull
     public WindAuthenticationToken parseRefreshToken(@NotBlank String refreshToken) {
         AssertUtils.hasText(refreshToken, "argument token must not null");
-        Jwt jwt = jwtDecoder.decode(refreshToken);
+        Jwt jwt = decodeAndCheckDevice(refreshToken);
         Instant expiresAt = Objects.requireNonNull(jwt.getExpiresAt(), "refresh token expire must not null");
         AssertUtils.notNull(expiresAt, "jwt token expireAt must not null");
         AssertUtils.state(expiresAt.isAfter(Instant.now()), () -> new JwtExpiredException("refresh token is expired"));
@@ -185,7 +192,27 @@ public final class JwtTokenCodec {
     }
 
     private JwtClaimsSet.Builder newJwtBuilder(String userId, Duration effectiveTime) {
-        return JwtClaimsSet.builder().expiresAt(Instant.now().plusSeconds(effectiveTime.getSeconds())).audience(Collections.singletonList(audience)).issuer(issuer).subject(userId);
+        JwtClaimsSet.Builder claims = JwtClaimsSet.builder().expiresAt(Instant.now().plusSeconds(effectiveTime.getSeconds()))
+                .audience(Collections.singletonList(audience)).issuer(issuer).subject(userId);
+        currentDeviceFingerprint().ifPresent(value -> claims.claim(DEVICE_FINGERPRINT_CLAIM, value));
+        return claims;
+    }
+
+    private Jwt decodeAndCheckDevice(String token) {
+        Jwt jwt = jwtDecoder.decode(token);
+        if (jwt.hasClaim(DEVICE_FINGERPRINT_CLAIM)) {
+            String fingerprint = currentDeviceFingerprint().orElse(null);
+            AssertUtils.state(fingerprint != null && fingerprint.equals(jwt.getClaims().get(DEVICE_FINGERPRINT_CLAIM)),
+                    () -> BaseException.unAuthorized("invalid token"));
+        }
+        return jwt;
+    }
+
+    private static Optional<String> currentDeviceFingerprint() {
+        return WindTracer.TRACER.currentContext()
+                .map(context -> context.<String>getContextVariable(HTTP_REQUEST_CLIENT_ID_HEADER_NAME))
+                .filter(deviceId -> !deviceId.isBlank())
+                .map(DigestUtils::sha256Hex);
     }
 
     private JwtDecoder buildJwtDecoder(RSAKey rsaKey) {

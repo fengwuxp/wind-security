@@ -100,9 +100,13 @@ class Sessions {
 
 解析时同时检查 JWT 与存储中的令牌 ID。签名无效、过期或映射缺失时，宿主终止认证。请求身份恢复成功后，再用可信来源读取的角色或权限构造已认证的 Spring `Authentication`。模块提供的 `JwtAuthenticationToken` 三参构造器接受权限集合，二参构造器表示尚未完成认证。访问令牌中的用户属性对持有者可读，签发时仅写入可以交给客户端的字段。
 
-设备分区取当前请求的 `Wind-Device-Type` 枚举值，缺省时由请求解析器推断，离开 HTTP 请求时为 `UNKNOWN`。允许值为 `UNKNOWN`、`ANDROID_PHONE`、`ANDROID_PAD`、`IPHONE`、`IPAD`、`WINDOWS`、`MAC`、`LINUX`，区分大小写；登录、刷新和退出入口也应校验该请求头。默认用户键取 JWT 的 `subject`。自定义 `AuthenticationTokenKeyGenerator` 时要保证签发与验证采用相同的键，退出时的 `applyContext(userId)` 也要能定位该键。刷新令牌只含主体标识，生成键时要兼容缺少用户对象的情况。
+设备分区取当前请求的 `Wind-Device-Type` 枚举值，缺省时由请求解析器推断，离开 HTTP 请求时为 `UNKNOWN`。允许值为 `UNKNOWN`、`ANDROID_PHONE`、`ANDROID_PAD`、`IPHONE`、`IPAD`、`WINDOWS`、`MAC`、`LINUX`，区分大小写；登录、刷新和退出入口也应校验该请求头。默认用户键取 JWT 的 `subject`。自定义 `AuthenticationTokenKeyGenerator` 时要保证签发与验证采用相同的键，退出时的 `applyContext(userId)` 也要能定位该键。刷新令牌的用户键应从主体标识取得，解析结果的 `user()` 为空。
 
-`revokeAllToken` 在**当前设备分区和当前用户键**上移除两类映射。退出路径会忽略访问令牌映射的删除异常，再尝试删除刷新令牌映射。跨设备退出和多实例撤销需要由宿主的状态存储提供相应保证。直接调用底层 `JwtTokenCodec.parse` 只执行 JWT 解析和时间等校验；依赖服务端会话撤销的入口应使用上例的状态校验服务。
+`JwtTokenCodec` 从当前 `WindTracer` 上下文读取 `Wind-Device-Id`。HTTP 入口由 `TraceFilter` 写入该值，WebSocket 等非 HTTP 入口如需校验已绑定设备的令牌，应在解析前将握手携带的设备标识绑定到同名 trace 变量。签发访问令牌和刷新令牌时，如果设备标识非空白，就将其 SHA-256 十六进制摘要写入 `device_fp`。解析带有该声明的令牌时，当前设备标识缺失或摘要不匹配均会拒绝认证。同一设备换 IP 可以正常使用。
+
+旧令牌以及签发时未提供设备标识的令牌沿用原有校验。多实例滚动升级时，所有校验令牌的节点升级后才会统一执行设备校验。
+
+`revokeAllToken` 在**当前设备分区和当前用户键**上移除两类映射。退出路径会忽略访问令牌映射的删除异常，再尝试删除刷新令牌映射。跨设备退出和多实例撤销需要由宿主的状态存储提供相应保证。底层 `JwtTokenCodec.parse` 校验 JWT 签名、有效期和已绑定的设备标识。依赖服务端会话撤销的入口应使用上例的状态校验服务。
 
 ## 将 HTTP 请求接入功能权限判断
 
