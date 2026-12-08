@@ -68,7 +68,7 @@ public class CaptchaProperties {
      * @return 发送次数
      */
     public int getMaxAllowGenerateTimesOfUserByDay(Captcha.CaptchaType type) {
-        if (Objects.equals(SimpleCaptchaType.MOBILE_PHONE, type)) {
+        if (Objects.equals(SimpleCaptchaType.SMS, type)) {
             return mobilePhone.getMxAllowGenerateTimesOfUserWithDay();
         }
 
@@ -85,7 +85,7 @@ public class CaptchaProperties {
      * @return 流控配置，null 表示不限制
      */
     public Captcha.@Nullable CaptchaFlowControl getFlowControl(Captcha.CaptchaType type) {
-        if (Objects.equals(SimpleCaptchaType.MOBILE_PHONE, type)) {
+        if (Objects.equals(SimpleCaptchaType.SMS, type)) {
             return mobilePhone.getFlowControl();
         }
 

@@ -47,6 +47,6 @@ public class MobilePhoneCaptchaContentGenerator implements CaptchaContentGenerat
 
     @Override
     public boolean supports(Captcha.CaptchaType type, Captcha.CaptchaUseScene useScene) {
-        return Objects.equals(type, SimpleCaptchaType.MOBILE_PHONE);
+        return Objects.equals(type, SimpleCaptchaType.SMS);
     }
 }

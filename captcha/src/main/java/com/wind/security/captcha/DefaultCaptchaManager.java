@@ -30,7 +30,7 @@ public record DefaultCaptchaManager(Collection<CaptchaContentGenerator> delegate
      * 生成时允许使用之前的值的验证码类型
      */
     @VisibleForTesting
-    static final Set<Captcha.CaptchaType> ALLOW_USE_PREVIOUS_CAPTCHA_TYPES = Set.of(SimpleCaptchaType.EMAIL, SimpleCaptchaType.MOBILE_PHONE);
+    static final Set<Captcha.CaptchaType> ALLOW_USE_PREVIOUS_CAPTCHA_TYPES = Set.of(SimpleCaptchaType.EMAIL, SimpleCaptchaType.SMS);
 
     @Override
     public void send(Captcha captcha) {

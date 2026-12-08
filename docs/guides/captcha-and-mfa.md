@@ -9,9 +9,11 @@
 | 类型 | 生成与交付 | 默认有效期 / 可尝试次数 |
 | --- | --- | --- |
 | 邮箱 `EMAIL` | 内置生成器产生 6 位数字，应用注册邮件发送器，将 `captcha.value()` 投递到邮箱 | 10 分钟 / 3 次 |
-| 手机短信 | 内置生成器及流控使用旧标识 `MOBILE_PHONE`，应用注册短信发送器。采用新标识 `SMS` 时应用须提供对应生成器、发送器及限额策略 | 内置生成器为 6 位数字，10 分钟 / 3 次 |
+| 手机短信 | 内置生成器和流控使用 `SMS`，应用注册支持该类型的短信发送器 | 内置生成器为 6 位数字，10 分钟 / 3 次 |
 | 图形 `PICTURE` | 内置生成器产生 4 个字符。应用将 `generate(...).content()` 交给前端展示，服务端保留答案 | 3 分钟 / 1 次，默认 160 × 50 PNG |
 | 二维码 `QR_CODE` | 应用注册 `QrCodeCaptchaContentGenerator` 并提供 `Supplier<String>` 和 `QrCodeCaptchaProperties`。生成器把该值编码为 Base64 图片，应用约定扫码后的确认流程 | 3 分钟 / 15 次 |
+
+从 `SimpleCaptchaType.MOBILE_PHONE` 升级时，将发送器、校验入口和自定义缓存配置中的类型统一改为 `SMS`。默认存储按类型名区分验证码和发送计数。切换后，使用旧标识签发的在途验证码需要重新获取，短信发送计数从新缓存开始累计。
 
 ## 发送并验证邮箱验证码
 
@@ -53,14 +55,19 @@ class EmailCaptchaConfiguration {
 
 ### 常用配置与部署
 
+邮箱使用 `wind.security.captcha.email.*`，短信使用 `wind.security.captcha.mobile-phone.*`。两组默认值相同，但独立绑定并按验证码类型生效；修改邮箱配置不会改变短信配置。
+
 | 属性 | 默认值 | 生效位置 |
 | --- | --- | --- |
 | `wind.security.captcha.enabled` | `true` | 设为 `false` 关闭验证码自动装配 |
 | `wind.security.captcha.group` | `DEFAULT` | 验证码与发送计数使用的缓存分组 |
 | `wind.security.captcha.verification-ignore-case` | `true` | 校验时忽略大小写，输入会去除首尾空格 |
-| `wind.security.captcha.email.length` / `effective-time` / `max-allow-verification-times` | `6` / `10m` / `3` | 邮箱与内置手机验证码均采用该默认值 |
-| `wind.security.captcha.email.flow-control.window` / `speed` | `1h` / `5` | 按类型、接收方统计发送次数，邮箱、内置手机验证码各自跨场景共用计数 |
-| `wind.security.captcha.email.mx-allow-generate-times-of-user-with-day` | `10` | 发送记录计数上限，`mobile-phone` 同默认值。默认存储的统计区间见下文 |
+| `wind.security.captcha.email.length`<br>`wind.security.captcha.mobile-phone.length` | 各为 `6` | 邮箱、短信验证码各自的长度 |
+| `wind.security.captcha.email.effective-time`<br>`wind.security.captcha.mobile-phone.effective-time` | 各为 `10m` | 邮箱、短信验证码各自的有效期 |
+| `wind.security.captcha.email.max-allow-verification-times`<br>`wind.security.captcha.mobile-phone.max-allow-verification-times` | 各为 `3` | 邮箱、短信验证码各自允许的验证失败次数 |
+| `wind.security.captcha.email.flow-control.window`<br>`wind.security.captcha.mobile-phone.flow-control.window` | 各为 `1h` | 按类型、接收方统计发送次数的窗口，各类型跨场景共用计数 |
+| `wind.security.captcha.email.flow-control.speed`<br>`wind.security.captcha.mobile-phone.flow-control.speed` | 各为 `5` | 对应窗口内允许的发送次数 |
+| `wind.security.captcha.email.mx-allow-generate-times-of-user-with-day`<br>`wind.security.captcha.mobile-phone.mx-allow-generate-times-of-user-with-day` | 各为 `10` | 各类型的发送记录计数上限；默认存储的统计区间见下文 |
 | `wind.security.captcha.picture.length` / `effective-time` / `max-allow-verification-times` | `4` / `3m` / `1` | 默认输出 160 × 50 PNG |
 | `wind.security.captcha.qr-code.effective-time` / `max-allow-verification-times` | `3m` / `15` | 用于已注册的二维码生成器 |
 
@@ -109,7 +116,7 @@ class MfaMethodConfiguration {
 
 使用 Wind Middleware 的 Spring Boot Servlet 宿主时，引入 `com.wind.middleware:wind-server`，版本沿用宿主的 Wind 4.1 依赖管理。只扫描业务包的应用在配置类上加 `@Import(com.wind.server.configuration.WebFilterConfiguration.class)`。该配置在 `wind.server.filter.trace-filter.enabled=true`（默认）时注册请求上下文过滤器和 `com.wind.web.trace.TraceFilter`。后者在请求链内将来源 IP 和 `Wind-Device-Id` 写入 trace，MFA 拦截器从 trace 取得这两项值用于限流，并按用户 ID、场景和设备 ID 查询认证状态。
 
-首次引入 `wind-server` 时，启动容器还需有与数据源匹配的 `PlatformTransactionManager`。具体本地配置见 Wind Middleware 的 `docs/getting-started/quickstart.md`。已有宿主则复用其事务配置和请求上下文入口。
+首次引入 `wind-server` 时，启动容器还需有与数据源匹配的 `PlatformTransactionManager`。具体本地配置见 Wind Middleware 的[启动步骤](https://github.com/fengwuxp/wind-middleware/blob/main/docs/getting-started/quickstart.md#项目启动)。已有宿主则复用其事务配置和请求上下文入口。
 
 下面展示已登录客户端请求宿主受保护方法时的请求头。替换为实际设备 ID、当前验证码及宿主接口，同时沿用服务的登录凭据。此例采用只从 Authorization 头取凭证的 API；Cookie 登录应用还需携带其 CSRF Token，见[过滤链条件](authentication.md#将-http-请求接入功能权限判断)。
 

@@ -44,7 +44,7 @@ class DefaultCaptchaManagerTests {
 
     @Test
     void testMobileCaptchaWhitPaas() {
-        assertCaptchaPaas(SimpleCaptchaType.MOBILE_PHONE);
+        assertCaptchaPaas(SimpleCaptchaType.SMS);
     }
 
     @Test
@@ -72,7 +72,7 @@ class DefaultCaptchaManagerTests {
 
     @Test
     void testMobileCaptchaWithError() {
-        assertCaptchaError(SimpleCaptchaType.MOBILE_PHONE, 3);
+        assertCaptchaError(SimpleCaptchaType.SMS, 3);
     }
 
     @Test
@@ -84,11 +84,11 @@ class DefaultCaptchaManagerTests {
     void testMobileCaptchaSendFlowControl() {
         String owner = RandomStringUtils.secure().nextAlphanumeric(11);
         for (int i = 0; i < properties.getMobilePhone().getFlowControl().getSpeed(); i++) {
-            Captcha captcha = captchaManager.generate(SimpleCaptchaType.MOBILE_PHONE, SimpleUseScene.LOGIN, owner);
+            Captcha captcha = captchaManager.generate(SimpleCaptchaType.SMS, SimpleUseScene.LOGIN, owner);
             Assertions.assertNotNull(captcha);
             captchaManager.send(captcha);
         }
-        BaseException exception = Assertions.assertThrows(BaseException.class, () -> captchaManager.send(SimpleCaptchaType.MOBILE_PHONE, SimpleUseScene.REGISTER, owner));
+        BaseException exception = Assertions.assertThrows(BaseException.class, () -> captchaManager.send(SimpleCaptchaType.SMS, SimpleUseScene.REGISTER, owner));
         Assertions.assertEquals(CaptchaI18nMessageKeys.CAPTCHA_FLOW_CONTROL, exception.getMessage());
     }
 
@@ -96,11 +96,11 @@ class DefaultCaptchaManagerTests {
     void testMobileCaptchaSendLimit() {
         properties.getMobilePhone().getFlowControl().setSpeed(100);
         String owner = RandomStringUtils.secure().nextAlphanumeric(11);
-        int maxAllowGenerateTimesOfUserByDay = properties.getMaxAllowGenerateTimesOfUserByDay(SimpleCaptchaType.MOBILE_PHONE);
+        int maxAllowGenerateTimesOfUserByDay = properties.getMaxAllowGenerateTimesOfUserByDay(SimpleCaptchaType.SMS);
         for (int i = 0; i < maxAllowGenerateTimesOfUserByDay; i++) {
-            captchaManager.send(SimpleCaptchaType.MOBILE_PHONE, SimpleUseScene.LOGIN, owner);
+            captchaManager.send(SimpleCaptchaType.SMS, SimpleUseScene.LOGIN, owner);
         }
-        BaseException exception = Assertions.assertThrows(BaseException.class, () -> captchaManager.send(SimpleCaptchaType.MOBILE_PHONE, SimpleUseScene.REGISTER, owner));
+        BaseException exception = Assertions.assertThrows(BaseException.class, () -> captchaManager.send(SimpleCaptchaType.SMS, SimpleUseScene.REGISTER, owner));
         Assertions.assertEquals(CAPTCHA_GENERATE_MAX_LIMIT_OF_USER_BY_DAY, exception.getMessage());
     }
 
@@ -108,14 +108,14 @@ class DefaultCaptchaManagerTests {
     void testMobileCaptchaGenerateRepeatedly() {
         // 测试多次发送，验证通过
         String owner = RandomStringUtils.secure().nextAlphanumeric(11);
-        Captcha captcha1 = captchaManager.generate(SimpleCaptchaType.MOBILE_PHONE, SimpleUseScene.LOGIN, owner);
-        Captcha captcha2 = captchaManager.generate(SimpleCaptchaType.MOBILE_PHONE, SimpleUseScene.LOGIN, owner);
-        Captcha captcha3 = captchaManager.generate(SimpleCaptchaType.MOBILE_PHONE, SimpleUseScene.LOGIN, owner);
+        Captcha captcha1 = captchaManager.generate(SimpleCaptchaType.SMS, SimpleUseScene.LOGIN, owner);
+        Captcha captcha2 = captchaManager.generate(SimpleCaptchaType.SMS, SimpleUseScene.LOGIN, owner);
+        Captcha captcha3 = captchaManager.generate(SimpleCaptchaType.SMS, SimpleUseScene.LOGIN, owner);
         Assertions.assertEquals(captcha1.value(), captcha2.value());
         Assertions.assertEquals(captcha1.value(), captcha3.value());
-        captchaManager.verify(captcha3.value(), SimpleCaptchaType.MOBILE_PHONE, SimpleUseScene.LOGIN, owner);
+        captchaManager.verify(captcha3.value(), SimpleCaptchaType.SMS, SimpleUseScene.LOGIN, owner);
         Assertions.assertNull(captchaManager.captchaStorage().get(captcha1.type(), SimpleUseScene.LOGIN, captcha1.owner()));
-        Captcha captcha4 = captchaManager.generate(SimpleCaptchaType.MOBILE_PHONE, SimpleUseScene.LOGIN, owner);
+        Captcha captcha4 = captchaManager.generate(SimpleCaptchaType.SMS, SimpleUseScene.LOGIN, owner);
         Assertions.assertNotEquals(captcha1.value(), captcha4.value());
     }
 
