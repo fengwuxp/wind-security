@@ -43,4 +43,4 @@ record DocumentAccess(WindSecurityAccessOperations functions, WindDataAccessOper
 
 这类操作的目标集合由查询产生。宿主在执行原 Mapper 前取得当前主体对此资源类型的可读范围，与原查询及租户、工作空间等硬边界一起生效。这样分页、总数、聚合和导出使用同一读取范围。显式 ID 集合的默认批量判断适用于调用前已经知道目标的用例。
 
-Wind Security 提供对象访问的判断接口；使用 MyBatis-Flex 的应用可在 Wind Integration 的 `mybatis-flex-extends` 中接入查询隔离，入口为该仓库 `docs/README.md`。规则的来源、授权组合和对象归属由宿主及业务域解释。[Wind Integration](https://github.com/fengwuxp/wind-integration)
+Wind Security 提供对象访问的判断接口；使用 MyBatis-Flex 的应用可在 Wind Integration 的 `mybatis-flex-extends` 中接入查询隔离，具体接线见[数据权限查询隔离](https://github.com/fengwuxp/wind-integration/blob/main/docs/guides/data-isolation.md#数据权限查询隔离)。规则的来源、授权组合和对象归属由宿主及业务域解释。

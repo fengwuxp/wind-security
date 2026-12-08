@@ -1,6 +1,6 @@
 # 在现有 Servlet 服务中接入
 
-本文从一个已经能启动并响应 HTTP 请求的 Spring Boot Servlet 服务开始，接通令牌签发、请求身份、功能权限和退出撤销。也可以先用 Wind Middleware 的 Archetype 创建服务，完成其 `docs/getting-started/quickstart.md` 中的启动步骤，再接入本页。[Middleware 仓库](https://github.com/fengwuxp/wind-middleware)
+本文从一个已经能启动并响应 HTTP 请求的 Spring Boot Servlet 服务开始，接通令牌签发、请求身份、功能权限和退出撤销。也可以先用 Wind Middleware 的 Archetype 创建服务，完成其 [Quick Start](https://github.com/fengwuxp/wind-middleware/blob/main/docs/getting-started/quickstart.md) 中的启动步骤，再接入本页。
 
 Wind 提供令牌与权限组件。账号来源、登录凭证校验、业务路由及权限分配沿用应用自己的实现。接入过程中选择一个已有的只读业务接口验证，接口路径按应用实际情况使用。
 

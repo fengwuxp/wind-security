@@ -11,4 +11,4 @@ Wind Security 为 Spring 应用提供身份认证、会话令牌、验证码、�
 - [功能权限与对象访问](docs/guides/authorization.md)
 - [模块、自动装配与配置默认值](docs/reference/modules.md)
 
-本分支使用 JDK 25 和 Wind `4.1.0-SNAPSHOT`。通用 Web、请求验签和脱敏见 Wind Middleware，消息渠道、数据库字段加密和 MyBatis-Flex 查询隔离见 Wind Integration；两个项目的开发者入口都在其仓库的 `docs/README.md`。[Wind Middleware](https://github.com/fengwuxp/wind-middleware) · [Wind Integration](https://github.com/fengwuxp/wind-integration)
+本分支使用 JDK 25 和 Wind `4.1.0-SNAPSHOT`。通用 Web、请求验签和脱敏见 [Wind Middleware 开发者指南](https://github.com/fengwuxp/wind-middleware/blob/main/docs/README.md)，消息渠道、数据库字段加密和 MyBatis-Flex 查询隔离见 [Wind Integration 开发者指南](https://github.com/fengwuxp/wind-integration/blob/main/docs/README.md)。
