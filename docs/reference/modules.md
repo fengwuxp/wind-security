@@ -40,7 +40,7 @@
 | `WindSecurityAccessOperations`、`WebRequestAuthorizationManager` | 缺少前者时默认提供角色前缀为 `ROLE_` 的实现。只有容器中存在 `WebRequestAuthorityLoader` 才创建请求权限管理器，宿主将其接入过滤链 |
 | `WindAuthenticationProperties`、`RequestParameterEncryptor` | `wind.security.authentication.crypto.enabled` 默认 `true`，控制请求参数加密属性的注册。认证自动配置创建加密器监听器，它在应用启动时读取这组密钥 |
 | `LockFactory` | 认证自动配置检测到缺少 `LockFactory` 时提供进程内 `JdkLockFactory` |
-| `CaptchaManager` | `wind.security.captcha.enabled` 默认 `true`。验证码自动配置在有 `CaptchaContentGenerator`、`CaptchaStorage` 时组装管理器，并收集容器内的发送器。缺省使用进程内 `ConcurrentMapCacheManager` 和 `CacheCaptchaStorage` |
+| `CaptchaManager` | `wind.security.captcha.enabled` 默认 `true`。验证码自动配置在有 `CaptchaContentGenerator`、`CaptchaStorage` 时组装管理器，并收集容器内的发送器。缺省使用进程内 `ConcurrentMapCacheManager` 和 `CacheCaptchaStorage`；短信／邮件发送器和二维码生成器由应用注册 |
 | MFA 方法拦截 | 由宿主注册拦截器和 Advisor，提供当前主体、因子与完成状态。直接使用注解前先完成方法代理的接线 |
 
 ## 常用配置键
@@ -50,7 +50,7 @@
 | `wind.security.jwt.issuer`、`wind.security.jwt.audience` | 初始为空。签发服务按宿主的颁发方和接收方配置 |
 | `wind.security.jwt.rsa-public-key`、`wind.security.jwt.rsa-private-key` | 初始为空。使用单行 Base64 编码的 X.509 公钥和 PKCS#8 私钥 |
 | `wind.security.jwt.effective-time`、`wind.security.jwt.refresh-effective-time` | 分别为 `2h`、`3d` |
-| `wind.security.jwt.header-name` | `Authorization`，请求适配器负责按该名称提取令牌 |
+| `wind.security.jwt.header-name` | 默认 `Authorization`。[过滤链示例](../guides/authentication.md#将-http-请求接入功能权限判断)直接读取 `HttpHeaders.AUTHORIZATION`。自定义头名时，须同步修改过滤器和客户端 |
 | `wind.security.jwt.allow-multi-device-per-type` | `false`。设为 `true` 时，内置 Caffeine 映射按设备类型分区 |
 | `wind.security.role-prefix` | 属性默认 `ROLE_`。当前自动配置构造默认权限操作实现时直接传入 `ROLE_`。使用自定义前缀请注册 `WindSecurityAccessOperations` |
 | `wind.security.authentication.crypto.rsa-public-key`、`wind.security.authentication.crypto.rsa-private-key` | 初始为空。启用登录请求参数加密时填写，独立于 JWT 密钥配置 |

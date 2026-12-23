@@ -1,5 +1,7 @@
 # 在 Servlet 应用中使用 JWT 和请求授权
 
+[密钥配置](#安装与配置) · [状态存储](#注册令牌状态存储) · [签发与退出](#签发校验与退出) · [设备绑定](#设备分区与设备绑定) · [HTTP 授权](#将-http-请求接入功能权限判断) · [令牌刷新](#访问令牌过期后如何刷新)
+
 ## 一次登录如何成为后续请求的身份
 
 1. 登录凭证用于证明调用者是谁。应用的认证提供者校验凭证，将账号解析为稳定的主体 ID，并构造 `WindAuthenticationUser`。
@@ -35,7 +37,7 @@ wind:
 | `wind.security.jwt.issuer`、`audience` | 未设置 | 签发时写入对应声明。需要按颁发方、接收方隔离的消费端，应显式配置对应的声明校验 |
 | `wind.security.jwt.effective-time`、`refresh-effective-time` | `2h`、`3d` | 签发访问、刷新令牌的默认时长，也是内置 Caffeine 工厂的分区缓存写入后存活时间 |
 | `wind.security.jwt.allow-multi-device-per-type` | `false` | 内置 Caffeine 工厂默认共用一个设备分区。设为 `true` 后，每种设备类型各保留一份映射 |
-| `wind.security.jwt.header-name` | `Authorization` | 提供给宿主读取的配置。注册提取请求头、恢复认证的组件由宿主完成 |
+| `wind.security.jwt.header-name` | `Authorization` | 提供给宿主读取的配置。下文过滤器直接读取 `HttpHeaders.AUTHORIZATION`，改名时要同步修改过滤器和客户端 |
 | `wind.security.authentication.crypto.enabled` | `true` | 使用请求参数加密时，在同一前缀下提供 `rsa-public-key` 和 `rsa-private-key`。参数加密器在应用启动事件中加载这组密钥 |
 
 ## 注册令牌状态存储
@@ -100,9 +102,13 @@ class Sessions {
 
 解析时同时检查 JWT 与存储中的令牌 ID。签名无效、过期或映射缺失时，宿主终止认证。请求身份恢复成功后，再用可信来源读取的角色或权限构造已认证的 Spring `Authentication`。模块提供的 `JwtAuthenticationToken` 三参构造器接受权限集合，二参构造器表示尚未完成认证。访问令牌中的用户属性对持有者可读，签发时仅写入可以交给客户端的字段。
 
-设备分区取当前请求的 `Wind-Device-Type` 枚举值，缺省时由请求解析器推断，离开 HTTP 请求时为 `UNKNOWN`。允许值为 `UNKNOWN`、`ANDROID_PHONE`、`ANDROID_PAD`、`IPHONE`、`IPAD`、`WINDOWS`、`MAC`、`LINUX`，区分大小写；登录、刷新和退出入口也应校验该请求头。默认用户键取 JWT 的 `subject`。自定义 `AuthenticationTokenKeyGenerator` 时要保证签发与验证采用相同的键，退出时的 `applyContext(userId)` 也要能定位该键。刷新令牌的用户键应从主体标识取得，解析结果的 `user()` 为空。
+### 设备分区与设备绑定
 
-`JwtTokenCodec` 从当前 `WindTracer` 上下文读取 `Wind-Device-Id`。HTTP 入口由 `TraceFilter` 写入该值，WebSocket 等非 HTTP 入口如需校验已绑定设备的令牌，应在解析前将握手携带的设备标识绑定到同名 trace 变量。签发访问令牌和刷新令牌时，如果设备标识非空白，就将其 SHA-256 十六进制摘要写入 `device_fp`。解析带有该声明的令牌时，当前设备标识缺失或摘要不匹配均会拒绝认证。同一设备换 IP 可以正常使用。
+启用按设备类型分区时，`Wind-Device-Type` 决定使用哪个分区。缺省时由请求解析器推断，离开 HTTP 请求时为 `UNKNOWN`。允许值为 `UNKNOWN`、`ANDROID_PHONE`、`ANDROID_PAD`、`IPHONE`、`IPAD`、`WINDOWS`、`MAC`、`LINUX`，区分大小写。登录、刷新和退出入口也应校验该请求头。
+
+默认用户键取 JWT 的 `subject`。自定义 `AuthenticationTokenKeyGenerator` 时要保证签发与验证采用相同的键，退出时的 `applyContext(userId)` 也要能定位该键。刷新令牌的用户键应从主体标识取得，解析结果的 `user()` 为空。
+
+`JwtTokenCodec` 从当前 `WindTracer` 上下文读取 `Wind-Device-Id`。HTTP 入口按 [TraceFilter 接线说明](captcha-and-mfa.md#将设备标识带入-mfa-请求)注册过滤器，确保它在签发或解析令牌前将设备标识写入上下文。WebSocket 等非 HTTP 入口如需校验已绑定设备的令牌，应在解析前将握手携带的设备标识绑定到同名 trace 变量。签发访问令牌和刷新令牌时，如果设备标识非空白，就将其 SHA-256 十六进制摘要写入 `device_fp`。解析带有该声明的令牌时，当前设备标识缺失或摘要不匹配均会拒绝认证。同一设备换 IP 可以正常使用。
 
 旧令牌以及签发时未提供设备标识的令牌沿用原有校验。多实例滚动升级时，所有校验令牌的节点升级后才会统一执行设备校验。
 
@@ -116,7 +122,7 @@ class Sessions {
 
 应用实现下例的 `CurrentAuthorities` Bean，按 `user.id()` 复核账号当前可用性，从本次可信作用域装载有效权限，权限源故障向上传递。过滤器只注册在无状态的 Spring Security 链内，位于 `SecurityContextHolderFilter` 之后、`AnonymousAuthenticationFilter` 和 `AuthorizationFilter` 之前。请求结束时由外层上下文过滤器清理线程上的认证。示例采用上文的 Caffeine 状态工厂；若自定义令牌存储也以 `BaseException` 报告基础设施错误，须在接入处区分故障与无效凭证，再决定 HTTP 响应。
 
-下面的过滤链用于客户端显式设置 `Authorization: Bearer ...` 的 API，凭证不从 Cookie、表单登录或 HTTP Basic 取得。示例因此关闭 CSRF，并采用无状态会话。若应用使用浏览器自动携带的 Cookie 或其他凭证，应保留 CSRF 防护；无状态配置本身不能替代 CSRF 判断。写请求需要按应用采用的 CSRF 仓库取得并携带 Token，不能直接套用本例的关闭配置。
+下面的过滤链用于客户端显式提交凭证的 API。业务请求使用 `Authorization: Bearer ...`，刷新请求单独提交刷新令牌，凭证不从 Cookie、表单登录或 HTTP Basic 取得。示例因此关闭 CSRF，并采用无状态会话。若应用使用浏览器自动携带的 Cookie 或其他凭证，应保留 CSRF 防护。写请求需要按应用采用的 CSRF 仓库取得并携带 Token，不能仅因使用无状态会话就关闭 CSRF。
 
 ```java
 import com.wind.common.enums.WindClientDeviceType;
@@ -211,10 +217,29 @@ class ApiAuthorizationConfiguration {
 }
 ```
 
-此过滤器先校验设备类型，再校验令牌。非法设备类型返回 `400`，无效令牌返回 `401`，已认证但缺少功能权限由授权链返回 `403`。登录和刷新路由也须经过这项请求头校验；其他协议入口在调用令牌服务前做相同检查。
+此过滤器先校验设备类型，再校验令牌。非法设备类型返回 `400`，无效令牌返回 `401`。对已配置非空权限集合的 `/api/**` 路由，已登录的非超级管理员若不持有其中任何一项权限，授权链返回 `403`。登录和刷新路由也须经过请求头校验。其他协议入口在调用令牌服务前做相同检查。
 
 应用可在 Spring 方法安全中用 `@PreAuthorize` 检查业务动作。具体数据的读写许可由宿主提供的 `WindDataAccessOperations` 判断。列表、总数和分页则在原业务查询施加范围，数据归属、有效授予与写事务由对应业务系统负责。[数据权限接口](../../core/src/main/java/com/wind/security/core/WindDataAccessOperations.java)
 
 遇到 `invalid access token user` 时，检查签发和验证是否使用同一工厂、设备类型和用户键，映射是否已被撤销或过期。`invalid access token` 表示该键仍有记录，但保存的令牌 ID 与本次令牌不同。验证 HTTP 接入时，至少从应用入口分别请求公开路由、需要认证的路由和已登录但缺少对应功能的路由，核对实际登录失败、拒绝处理与业务返回值。
 
-接入完成后，按[请求验证表](../getting-started/existing-service.md#验证请求结果)检查应用真实路由的匿名访问、功能缺权和退出撤销结果。
+### 访问令牌过期后如何刷新
+
+示例宿主为登录和刷新分别提供 `POST /public/login` 和 `POST /public/refresh`。`permitAll()` 允许没有访问令牌的请求到达这些入口，但不会跳过前面的 Bearer 过滤器。客户端不要为这两个请求自动附加 `Authorization`。只要带上过期的访问令牌，过滤器就会先返回 `401`，请求无法到达刷新方法。
+
+以下请求沿用登录时的设备类型和标识。路径和请求体字段由宿主约定，刷新令牌使用登录响应中的原始字符串，不加 `Bearer` 前缀。
+
+```http
+POST /public/refresh HTTP/1.1
+Content-Type: application/json
+Wind-Device-Type: MAC
+Wind-Device-Id: browser-installation-42
+
+{"refreshToken":"<refresh-token>"}
+```
+
+1. 宿主调用上文的 `readRefreshSubject(refreshToken)`。`parseAndValidateRefreshToken` 校验 JWT、已绑定的设备标识和当前分区中的刷新令牌映射。令牌缺失、过期、撤销或校验失败时拒绝刷新，不签发新令牌。
+2. 按返回的 `subject` 重新查询账号与有效权限，确认账号可用且主体一致后才按会话策略签发。不要从客户端提交的用户 ID 或权限恢复身份。
+3. 客户端保存新访问令牌。若宿主同时换发刷新令牌，也要保存新值。用新访问令牌请求 `/api/**` 时，仍需通过登录和功能权限检查。
+
+按[请求验证表](../getting-started/existing-service.md#验证请求结果)检查应用真实路由的匿名访问、功能缺权、刷新和退出撤销结果。
